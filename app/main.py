@@ -45,7 +45,7 @@ def ask(q: Question):
     if not rows or 1 - rows[0][2] < THRESHOLD:
         return {"answer": "Not found in the documents.", "sources": []}
     context = "\n\n---\n\n".join(content for _, content, _ in rows)
-    # print("prompt characters:", len(build_prompt(q.question, context)))
+    print("prompt characters:", len(build_prompt(q.question, context)))
     # print(context)
     answer = call_llm(build_prompt(q.question, context))
     return {"answer": answer, "sources": sorted({s for s, _, _ in rows})}
