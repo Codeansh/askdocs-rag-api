@@ -41,17 +41,32 @@ def clean_markdown(text: str) -> str:
     text = re.sub(r"\n{3,}", r"\n\n", text)
     return text.strip()
 
+def chunk_text(text: str, size: int = 800, overlap: int = 100) -> list[str]:
+    chunks = []
+    current = ""
+    for para in text.split("\n\n"):
+        if current and len(current) + len(para) > size:
+            # blank 1: save current into chunks
+            chunks.append(current)
+            # blank 2: set current to its last `overlap` characters
+            current = current[-overlap:]
+        current = current + "\n\n" + para if current else para
+    if current:
+        chunks.append(current)
+    return chunks
+
 if __name__ == "__main__":
     docs = load_docs(DOCS_ROOT, ["tutorial", "advanced", "deployment", "how-to"])
     paths = [p for p, _ in docs]
     print(len(docs), len(set(paths)))
     path, text = next(d for d in docs if d[0].endswith("security/first-steps.md"))
     cleaned = clean_markdown(text)
-    print(len(text), "->", len(cleaned))
-    print(cleaned[:1500])
+    # print(len(text), "->", len(cleaned))
+    # print(cleaned[:1500])
 
-    from collections import Counter
-    tags = Counter()
-    for _, t in docs:
-        tags.update(re.findall(r"</?([a-zA-Z][\w-]*)[^>\n]*>", clean_markdown(t)))
-    print(tags.most_common(15))
+    chunks = chunk_text(cleaned)
+    print(len(chunks), [len(c) for c in chunks])
+    print(chunks[0])
+    print("-----")
+    print(chunks[1])
+    print("overlap ok:", chunks[0][-100:] == chunks[1][:100])
