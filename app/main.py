@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from search import search
 import os
 
-THRESHOLD = 0.35
+THRESHOLD = 0.30
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 LLM_MODEL = os.getenv("LLM_MODEL", "llama3.2")
 
