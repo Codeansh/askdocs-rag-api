@@ -1,7 +1,10 @@
 import re
 from pathlib import Path
-
-from pathlib import Path
+import os
+import psycopg
+from dotenv import load_dotenv
+from pgvector.psycopg import register_vector
+from sentence_transformers import SentenceTransformer
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent   # app/ -> project root
 DOCS_ROOT = PROJECT_ROOT / "data" / "fastapi-src" / "docs" / "en" / "docs"
@@ -55,18 +58,49 @@ def chunk_text(text: str, size: int = 800, overlap: int = 100) -> list[str]:
         chunks.append(current)
     return chunks
 
-if __name__ == "__main__":
-    docs = load_docs(DOCS_ROOT, ["tutorial", "advanced", "deployment", "how-to"])
-    paths = [p for p, _ in docs]
-    print(len(docs), len(set(paths)))
-    path, text = next(d for d in docs if d[0].endswith("security/first-steps.md"))
-    cleaned = clean_markdown(text)
-    # print(len(text), "->", len(cleaned))
-    # print(cleaned[:1500])
+def store(docs):
+    load_dotenv(PROJECT_ROOT / ".env")
+    model = SentenceTransformer("all-MiniLM-L6-v2")
+    total = too_long = 0
+    with psycopg.connect(
+        host="localhost", port=5432,
+        user=os.environ["POSTGRES_USER"],
+        password=os.environ["POSTGRES_PASSWORD"],
+        dbname=os.environ["POSTGRES_DB"],
+    ) as conn:  # commits if no error
+        register_vector(conn)  # lets psycopg send vectors
+        for source, text in docs:
+            chunks = chunk_text(clean_markdown(text))
+            # remove old rows so re-running is safe
+            conn.execute("DELETE FROM chunks WHERE source = %s", (source,))
+            if not chunks:
+                continue
+            vectors = model.encode(chunks)
+            for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
+                conn.execute(
+                    "INSERT INTO chunks (source, chunk_index, content, embedding) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (source, i, chunk, vec),
+                )
+                if len(model.tokenizer.encode(chunk)) > model.max_seq_length:
+                    too_long += 1
+            total += len(chunks)
+    print("stored:", total, "too long:", too_long)
 
-    chunks = chunk_text(cleaned)
-    print(len(chunks), [len(c) for c in chunks])
-    print(chunks[0])
-    print("-----")
-    print(chunks[1])
-    print("overlap ok:", chunks[0][-100:] == chunks[1][:100])
+if __name__ == "__main__":
+    # docs = load_docs(DOCS_ROOT, ["tutorial", "advanced", "deployment", "how-to"])
+    # paths = [p for p, _ in docs]
+    # print(len(docs), len(set(paths)))
+    # path, text = next(d for d in docs if d[0].endswith("security/first-steps.md"))
+    # cleaned = clean_markdown(text)
+    # # print(len(text), "->", len(cleaned))
+    # # print(cleaned[:1500])
+
+    # chunks = chunk_text(cleaned)
+    # print(len(chunks), [len(c) for c in chunks])
+    # print(chunks[0])
+    # print("-----")
+    # print(chunks[1])
+    # print("overlap ok:", chunks[0][-100:] == chunks[1][:100])
+    docs = load_docs(DOCS_ROOT, ["tutorial", "advanced", "deployment", "how-to"])
+    store(docs)
