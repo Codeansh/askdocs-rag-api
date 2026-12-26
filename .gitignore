@@ -1,1 +1,21 @@
+# secrets
 .env
+
+# virtual environment
+.venv/
+venv/
+
+# python cache
+__pycache__/
+*.pyc
+
+# downloaded documents (not part of the repo)
+data/
+
+# scratch / test files
+scratch.py
+
+# editor and OS files
+.vscode/
+.idea/
+.DS_Store

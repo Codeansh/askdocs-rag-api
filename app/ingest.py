@@ -28,8 +28,6 @@ def load_docs(root: str, folders: list[str]) -> list[tuple[str, str]]:
 def clean_markdown(text: str) -> str:
     # 1. heading anchors: { #run-it }
     text = re.sub(r"\s*\{\s*#[^}]*\}", "", text)
-    # 2. delete {* ... *} lines
-    text = re.sub(r"\{\*[^}]*\*\}", "", text)
     # 3. '/// tip | Title' -> 'tip: Title', then delete closing '///' lines
     text = re.sub(r"^/{3,}[ \t]*(\w+)[ \t]*\|?", r"\1:", text, flags=re.MULTILINE)
     text = re.sub(r"^/{3,}[ \t]*$", "", text, flags=re.MULTILINE)
@@ -42,6 +40,15 @@ def clean_markdown(text: str) -> str:
     text = re.sub(r"\[([^]]*)]\([^)]*\)", r"\1", text)
     # 6. 3+ newlines -> 2
     text = re.sub(r"\n{3,}", r"\n\n", text)
+      # 7. replace {* path *} markers with the real code file
+    def include_code(match):
+        path = DOCS_ROOT.parent / match.group(1)
+        if not path.exists():
+            return ""
+        code = path.read_text(encoding="utf-8").strip()
+        return f"```python\n{code}\n```"
+
+    text = re.sub(r"\{\*\s*(\S+)[^}]*\*\}", include_code, text)
     return text.strip()
 
 def chunk_text(text: str, size: int = 800, overlap: int = 100) -> list[str]:
